@@ -128,4 +128,9 @@ select{width:100%;border:1px solid #cfd4dc;border-radius:9px;padding:11px;font:i
     }
 }
 
-.comment-cell{min-width:180px;max-width:280px;white-space:normal;line-height:1.35;color:#374151}
+/* V15.3 - colonne Commentaire dans la vue globale commandes */
+.orders-table{min-width:1350px;table-layout:auto}
+.orders-table th:nth-child(1),.orders-table td:nth-child(1){min-width:175px}
+.orders-table th:nth-child(2),.orders-table td:nth-child(2){min-width:190px;max-width:280px}
+.orders-table .comment-cell{white-space:normal;overflow-wrap:anywhere;color:#475467;vertical-align:middle}
+.orders-table th:last-child,.orders-table td.actions-cell{min-width:190px;text-align:left}
