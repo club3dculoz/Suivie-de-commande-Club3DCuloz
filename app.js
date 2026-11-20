@@ -102,12 +102,12 @@ $('orderCloseBtn').onclick=$('orderCancelBtn').onclick=fermerCommande;
 
 async function chargerCommandes(){
   const {data,error}=await db.from('Commande').select('*').order('id',{ascending:false});
-  if(error){orderList.innerHTML=`<tr><td colspan="11" class="empty-cell">Erreur : ${esc(error.message)}</td></tr>`;return;}
-  if(!data?.length){orderList.innerHTML='<tr><td colspan="11" class="empty-cell">Aucune commande pour le moment.</td></tr>';return;}
+  if(error){orderList.innerHTML=`<tr><td colspan="12" class="empty-cell">Erreur : ${esc(error.message)}</td></tr>`;return;}
+  if(!data?.length){orderList.innerHTML='<tr><td colspan="12" class="empty-cell">Aucune commande pour le moment.</td></tr>';return;}
 
   const ids=data.map(c=>c.id);
   const {data:couleurs,error:couleurError}=await db.from('CouleurCommande').select('*').in('CommandeID',ids).order('id');
-  if(couleurError){orderList.innerHTML=`<tr><td colspan="11" class="empty-cell">Erreur couleurs : ${esc(couleurError.message)}</td></tr>`;return;}
+  if(couleurError){orderList.innerHTML=`<tr><td colspan="12" class="empty-cell">Erreur couleurs : ${esc(couleurError.message)}</td></tr>`;return;}
 
   const byOrder={};
   (couleurs||[]).forEach(l=>{(byOrder[l.CommandeID]??=[]).push(l);});
@@ -123,6 +123,7 @@ async function chargerCommandes(){
     const source=c.LienFichier ? (/^https?:\/\//i.test(c.LienFichier)?`<a class="file-link" href="${esc(c.LienFichier)}" target="_blank" rel="noopener">Ouvrir</a>`:esc(c.LienFichier)) : '-';
     return `<tr>
       <td><strong>${esc(c.Commande)}</strong><span class="file-source">${source}</span></td>
+      <td class="comment-cell">${c.Commentaire ? esc(c.Commentaire) : '-'}</td>
       <td>${esc(c.Client)}</td><td>${esc(c.DateCommande)}</td><td>${esc(c.Taille||'-')}</td><td>${esc(c.Quantite)}</td>
       <td class="filaments-cell">${lignes}</td><td>${c.Prix==null?'-':esc(c.Prix)+' €'}</td>
       <td><span class="badge ${classeStatut(c.Statut==='À imprimer'?'Imprimé':c.Statut==='À livrer'?'Livré':c.Statut)}">${esc(c.Statut==='À imprimer'?'Imprimé':c.Statut==='À livrer'?'Livré':(c.Statut||'À faire'))}</span></td>
@@ -212,12 +213,12 @@ $('orderSearch').addEventListener('input',e=>{rechercheCommande=e.target.value.t
 // Remplace uniquement l'affichage des commandes par une version qui garde un cache pour filtres/compteurs.
 chargerCommandes = async function(){
   const {data,error}=await db.from('Commande').select('*').order('id',{ascending:false});
-  if(error){orderList.innerHTML=`<tr><td colspan="11" class="empty-cell">Erreur : ${esc(error.message)}</td></tr>`;return;}
+  if(error){orderList.innerHTML=`<tr><td colspan="12" class="empty-cell">Erreur : ${esc(error.message)}</td></tr>`;return;}
   commandesCache=data||[];
-  if(!commandesCache.length){couleursCommandeCache=[];mettreAJourCompteurs();orderList.innerHTML='<tr><td colspan="11" class="empty-cell">Aucune commande pour le moment.</td></tr>';return;}
+  if(!commandesCache.length){couleursCommandeCache=[];mettreAJourCompteurs();orderList.innerHTML='<tr><td colspan="12" class="empty-cell">Aucune commande pour le moment.</td></tr>';return;}
   const ids=commandesCache.map(c=>c.id);
   const {data:couleurs,error:couleurError}=await db.from('CouleurCommande').select('*').in('CommandeID',ids).order('id');
-  if(couleurError){orderList.innerHTML=`<tr><td colspan="11" class="empty-cell">Erreur couleurs : ${esc(couleurError.message)}</td></tr>`;return;}
+  if(couleurError){orderList.innerHTML=`<tr><td colspan="12" class="empty-cell">Erreur couleurs : ${esc(couleurError.message)}</td></tr>`;return;}
   couleursCommandeCache=couleurs||[];
   orderList.innerHTML=commandesCache.map(c=>{
     const lignes=couleursCommandeCache.filter(l=>Number(l.CommandeID)===Number(c.id)).map(l=>{
