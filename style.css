@@ -127,3 +127,6 @@ select{width:100%;border:1px solid #cfd4dc;border-radius:9px;padding:11px;font:i
         grid-template-columns: 1fr;
     }
 }
+
+/* V15.2 - commentaire optionnel des commandes */
+textarea{width:100%;border:1px solid #cfd4dc;border-radius:9px;padding:11px;font:inherit;resize:vertical;min-height:82px}
