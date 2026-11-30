@@ -303,7 +303,104 @@ function v14Overlap(a1,a2,b1,b2){return a1<b2&&b1<a2;}
 function v14ColorLabel(id){const row=planningColors.find(x=>Number(x.id)===Number(id));if(!row)return `Couleur #${id}`;if(row.StockID!=null){const st=stockCache.find(x=>Number(x.id)===Number(row.StockID));return `${st?stockLabel(st):'Stock #'+row.StockID}${row.Grammes!=null?' · '+row.Grammes+' g':''}`;}return row.TexteLibre||'Texte libre';}
 function v14Segments(slot){const start=new Date(slot.DateDebut),end=new Date(slot.DateFin),weekEnd=v14AddDays(planningWeekStart,7);let cur=start<planningWeekStart?new Date(planningWeekStart):new Date(start),visEnd=end>weekEnd?weekEnd:end,out=[];while(cur<visEnd){const boundary=v14AddDays(v14DayStart(cur),1),segEnd=boundary<visEnd?boundary:visEnd,idx=Math.round((v14DayStart(cur)-planningWeekStart)/86400000);if(idx>=0&&idx<7)out.push({idx,start:new Date(cur),end:new Date(segEnd),first:cur.getTime()===start.getTime(),last:segEnd.getTime()===end.getTime()});cur=new Date(segEnd);}return out;}
 async function chargerPlanning(){const end=v14AddDays(planningWeekStart,7);const results=await Promise.all([db.from('PlanningImpression').select('*').lt('DateDebut',end.toISOString()).gt('DateFin',planningWeekStart.toISOString()).order('DateDebut'),db.from('Commande').select('id,Commande,Client,Statut,TempsImpression').order('DateCommande'),db.from('PlanningCouleur').select('*'),db.from('CouleurCommande').select('*')]);const err=results.find(x=>x.error)?.error;if(err){planningGrid.innerHTML=`<div class="empty">Erreur planning : ${esc(err.message)}</div>`;return;}planningSlots=results[0].data||[];planningCommands=results[1].data||[];planningLinks=results[2].data||[];planningColors=results[3].data||[];renderPlanning();}
-function renderPlanning(){$('weekTitle').textContent=v14WeekTitle(planningWeekStart);planningGrid.className='planning-grid v14';const today=v14IsoDate(new Date());let html='<div class="planning-corner"></div>';for(let i=0;i<7;i++){const d=v14AddDays(planningWeekStart,i);html+=`<div class="planning-day ${v14IsoDate(d)===today?'today':''}"><strong>${esc(d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</strong><small>${v14IsoDate(d)}</small></div>`;}html+='<div class="planning-time-axis">';for(let h=0;h<24;h+=2)html+=`<span class="planning-time-label" style="top:${h/24*100}%">${String(h).padStart(2,'0')}:00</span>`;html+='</div>';for(let i=0;i<7;i++){const d=v14AddDays(planningWeekStart,i);html+=`<div class="planning-day-column ${v14IsoDate(d)===today?'today-column':''}" data-date="${v14IsoDate(d)}">`;for(const slot of planningSlots)for(const seg of v14Segments(slot)){if(seg.idx!==i)continue;const cmd=planningCommands.find(c=>Number(c.id)===Number(slot.CommandeID)),sm=seg.start.getHours()*60+seg.start.getMinutes(),mid=seg.end.getHours()===0&&seg.end.getMinutes()===0&&seg.end>seg.start,em=mid?1440:seg.end.getHours()*60+seg.end.getMinutes(),top=sm/1440*100,height=Math.max(1.7,(em-sm)/1440*100),conflict=planningSlots.some(o=>o.id!==slot.id&&o.Imprimante===slot.Imprimante&&v14Overlap(new Date(slot.DateDebut),new Date(slot.DateFin),new Date(o.DateDebut),new Date(o.DateFin))),cls=`${seg.first?'segment-start':''} ${seg.last?'segment-end':''} ${!seg.first&&!seg.last?'segment-middle':''}`,colors=planningLinks.filter(x=>Number(x.PlanningID)===Number(slot.id)).map(x=>v14ColorLabel(x.CouleurCommandeID));html+=`<div class="planning-event ${slot.Imprimante.toLowerCase()} ${cls} ${conflict?'conflict':''}" data-slot-id="${slot.id}" style="top:${top}%;height:${height}%"><span class="printer-tag">${esc(slot.Imprimante)}</span><strong>${esc(cmd?.Commande||'Commande')}</strong>${slot.Commentaire?`<span>${esc(slot.Commentaire)}</span>`:''}${colors.length?`<span class="event-colors">${esc(colors.join(' · '))}</span>`:''}${height>6?`<span>${esc(cmd?.Client||'')} · ${v14FmtDuration(v14Duration(new Date(slot.DateDebut),new Date(slot.DateFin)))}</span>`:''}</div>`;}html+='</div>';}planningGrid.innerHTML=html;planningGrid.querySelectorAll('.planning-day-column').forEach(cell=>cell.onclick=e=>{if(e.target.closest('.planning-event'))return;const r=cell.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),mins=Math.min(1425,Math.round(ratio*1440/15)*15);ouvrirPlanning(null,'P2S',cell.dataset.date,`${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`);});planningGrid.querySelectorAll('.planning-event').forEach(el=>el.onclick=e=>{e.stopPropagation();ouvrirPlanning(planningSlots.find(x=>Number(x.id)===Number(el.dataset.slotId)));});}
+function renderPlanning(){
+  $('weekTitle').textContent=v14WeekTitle(planningWeekStart);
+  planningGrid.className='planning-grid v14';
+  const today=v14IsoDate(new Date());
+  let html='<div class="planning-corner"></div>';
+  for(let i=0;i<7;i++){
+    const d=v14AddDays(planningWeekStart,i);
+    html+=`<div class="planning-day ${v14IsoDate(d)===today?'today':''}"><strong>${esc(d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</strong><small>${v14IsoDate(d)}</small></div>`;
+  }
+  html+='<div class="planning-time-axis">';
+  for(let h=0;h<24;h+=2)html+=`<span class="planning-time-label" style="top:${h/24*100}%">${String(h).padStart(2,'0')}:00</span>`;
+  html+='</div>';
+  for(let i=0;i<7;i++){
+    const d=v14AddDays(planningWeekStart,i);
+    html+=`<div class="planning-day-column ${v14IsoDate(d)===today?'today-column':''}" data-date="${v14IsoDate(d)}">`;
+    for(const slot of planningSlots)for(const seg of v14Segments(slot)){
+      if(seg.idx!==i)continue;
+      const cmd=planningCommands.find(c=>Number(c.id)===Number(slot.CommandeID));
+      const sm=seg.start.getHours()*60+seg.start.getMinutes();
+      const midnightEnd=seg.end.getHours()===0&&seg.end.getMinutes()===0&&seg.end>seg.start;
+      const em=midnightEnd?1440:seg.end.getHours()*60+seg.end.getMinutes();
+      const top=sm/1440*100,height=Math.max(1.7,(em-sm)/1440*100);
+      const conflict=planningSlots.some(o=>o.id!==slot.id&&o.Imprimante===slot.Imprimante&&v14Overlap(new Date(slot.DateDebut),new Date(slot.DateFin),new Date(o.DateDebut),new Date(o.DateFin)));
+      const cls=`${seg.first?'segment-start':''} ${seg.last?'segment-end':''} ${!seg.first&&!seg.last?'segment-middle':''}`;
+      const colors=planningLinks.filter(x=>Number(x.PlanningID)===Number(slot.id)).map(x=>v14ColorLabel(x.CouleurCommandeID));
+      const resize=seg.last?'<button type="button" class="planning-resize-handle" aria-label="Modifier la durée" title="Tirer pour modifier la durée"></button>':'';
+      html+=`<div class="planning-event ${slot.Imprimante.toLowerCase()} ${cls} ${conflict?'conflict':''}" data-slot-id="${slot.id}" style="top:${top}%;height:${height}%"><span class="printer-tag">${esc(slot.Imprimante)}</span><strong>${esc(cmd?.Commande||'Commande')}</strong>${slot.Commentaire?`<span>${esc(slot.Commentaire)}</span>`:''}${colors.length?`<span class="event-colors">${esc(colors.join(' · '))}</span>`:''}${resize}</div>`;
+    }
+    html+='</div>';
+  }
+  planningGrid.innerHTML=html;
+  planningGrid.querySelectorAll('.planning-day-column').forEach(cell=>cell.onclick=e=>{
+    if(e.target.closest('.planning-event')||planningPointerJustMoved)return;
+    const mins=v14MinutesFromPointer(cell,e.clientY);
+    ouvrirPlanning(null,'P2S',cell.dataset.date,v14TimeFromMinutes(mins));
+  });
+  planningGrid.querySelectorAll('.planning-event').forEach(el=>{
+    el.onclick=e=>{
+      e.stopPropagation();
+      if(planningPointerJustMoved)return;
+      ouvrirPlanning(planningSlots.find(x=>Number(x.id)===Number(el.dataset.slotId)));
+    };
+    el.onpointerdown=v14PlanningPointerDown;
+  });
+}
+let planningPointerJustMoved=false;
+function v14TimeFromMinutes(mins){const m=Math.max(0,Math.min(1439,mins));return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
+function v14MinutesFromPointer(cell,clientY){const r=cell.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(clientY-r.top)/r.height));return Math.max(0,Math.min(1425,Math.round(ratio*1440/15)*15));}
+function v14DateAt(date,mins){const d=new Date(`${date}T00:00:00`);d.setMinutes(mins);return d;}
+function v14PlanningCellAt(x,y){const node=document.elementFromPoint(x,y);return node&&node.closest?node.closest('.planning-day-column'):null;}
+function v14PlanningPointerDown(e){
+  if(e.button!==0&&e.pointerType!=='touch')return;
+  const eventEl=e.currentTarget,slot=planningSlots.find(x=>Number(x.id)===Number(eventEl.dataset.slotId));
+  if(!slot)return;
+  const resizing=!!e.target.closest('.planning-resize-handle');
+  const originalStart=new Date(slot.DateDebut),originalEnd=new Date(slot.DateFin),duration=originalEnd-originalStart;
+  const startX=e.clientX,startY=e.clientY;
+  let moved=false,previewStart=new Date(originalStart),previewEnd=new Date(originalEnd),targetCell=null;
+  eventEl.setPointerCapture?.(e.pointerId);
+  eventEl.classList.add(resizing?'is-resizing':'is-dragging');
+  const tooltip=document.createElement('div');tooltip.className='planning-drag-time';eventEl.appendChild(tooltip);
+  const showPreview=()=>{tooltip.textContent=`${previewStart.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'})} ${previewStart.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} → ${previewEnd.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'})} ${previewEnd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`;};
+  showPreview();
+  const onMove=ev=>{
+    if(Math.hypot(ev.clientX-startX,ev.clientY-startY)>5)moved=true;
+    if(!moved)return;
+    ev.preventDefault();
+    const cell=v14PlanningCellAt(ev.clientX,ev.clientY)||targetCell;
+    if(!cell)return;
+    targetCell=cell;
+    const mins=v14MinutesFromPointer(cell,ev.clientY);
+    if(resizing){
+      const candidate=v14DateAt(cell.dataset.date,mins);
+      previewEnd=new Date(Math.max(originalStart.getTime()+15*60000,candidate.getTime()));
+      previewStart=new Date(originalStart);
+    }else{
+      previewStart=v14DateAt(cell.dataset.date,mins);
+      previewEnd=new Date(previewStart.getTime()+duration);
+    }
+    document.querySelectorAll('.planning-day-column.drag-target').forEach(x=>x.classList.remove('drag-target'));
+    cell.classList.add('drag-target');
+    showPreview();
+  };
+  const onEnd=async()=>{
+    eventEl.removeEventListener('pointermove',onMove);eventEl.removeEventListener('pointerup',onEnd);eventEl.removeEventListener('pointercancel',onCancel);
+    document.querySelectorAll('.planning-day-column.drag-target').forEach(x=>x.classList.remove('drag-target'));
+    eventEl.classList.remove('is-dragging','is-resizing');tooltip.remove();
+    if(!moved)return;
+    planningPointerJustMoved=true;setTimeout(()=>planningPointerJustMoved=false,250);
+    const oldStart=slot.DateDebut,oldEnd=slot.DateFin;
+    slot.DateDebut=previewStart.toISOString();slot.DateFin=previewEnd.toISOString();renderPlanning();
+    const {error}=await db.from('PlanningImpression').update({DateDebut:slot.DateDebut,DateFin:slot.DateFin}).eq('id',slot.id);
+    if(error){slot.DateDebut=oldStart;slot.DateFin=oldEnd;renderPlanning();alert('Impossible de modifier le créneau : '+error.message);return;}
+    chargerPlanning();
+  };
+  const onCancel=()=>{moved=false;onEnd();};
+  eventEl.addEventListener('pointermove',onMove);eventEl.addEventListener('pointerup',onEnd);eventEl.addEventListener('pointercancel',onCancel);
+}
 function remplirCommandes(selected){const allowed=planningCommands.filter(c=>['À préparer','À faire'].includes(statutNormalise(c.Statut))||Number(c.id)===Number(selected));$('planningCommande').innerHTML=allowed.map(c=>`<option value="${c.id}" ${Number(c.id)===Number(selected)?'selected':''}>${esc(c.Commande)} · ${esc(c.Client||'')}</option>`).join('');}
 function renderPlanningColors(commandId,slotId=null){const rows=planningColors.filter(x=>Number(x.CommandeID)===Number(commandId)),selected=new Set(planningLinks.filter(x=>Number(x.PlanningID)===Number(slotId)).map(x=>Number(x.CouleurCommandeID)));$('planningColors').innerHTML=rows.length?rows.map(row=>`<label class="planning-color-option"><input type="checkbox" value="${row.id}" ${selected.has(Number(row.id))?'checked':''}><span class="color-cell">${row.StockID!=null?stockSwatch(stockCache.find(s=>Number(s.id)===Number(row.StockID))):''}<span>${esc(v14ColorLabel(row.id))}</span></span></label>`).join(''):'<span class="muted">Cette commande n’a aucune couleur renseignée.</span>';}
 function selectedPlanningColors(){return Array.from(document.querySelectorAll('#planningColors input:checked')).map(x=>Number(x.value));}

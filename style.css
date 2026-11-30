@@ -134,3 +134,13 @@ select{width:100%;border:1px solid #cfd4dc;border-radius:9px;padding:11px;font:i
 .orders-table th:nth-child(2),.orders-table td:nth-child(2){min-width:190px;max-width:280px}
 .orders-table .comment-cell{white-space:normal;overflow-wrap:anywhere;color:#475467;vertical-align:middle}
 .orders-table th:last-child,.orders-table td.actions-cell{min-width:190px;text-align:left}
+
+/* Planning interactif : déplacement et redimensionnement */
+.planning-grid.v14 .planning-event{touch-action:none;cursor:grab;user-select:none;overflow:visible}
+.planning-grid.v14 .planning-event.is-dragging{cursor:grabbing;opacity:.72;z-index:20;box-shadow:0 10px 25px #10182838}
+.planning-grid.v14 .planning-event.is-resizing{cursor:ns-resize;z-index:20}
+.planning-resize-handle{position:absolute;left:5px;right:5px;bottom:-2px;height:10px;padding:0;border:0;border-radius:6px;background:transparent;cursor:ns-resize;z-index:4}
+.planning-resize-handle::after{content:"";position:absolute;left:50%;bottom:2px;width:28px;height:3px;transform:translateX(-50%);border-radius:4px;background:#ffffffcc;box-shadow:0 0 0 1px #10182822}
+.planning-day-column.drag-target{background-color:#2563eb12;box-shadow:inset 0 0 0 2px #2563eb66}
+.planning-drag-time{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:260px;padding:6px 8px;border-radius:7px;background:#101828;color:#fff;font-size:11px;font-weight:700;line-height:1.25;box-shadow:0 5px 16px #10182855;pointer-events:none;z-index:30}
+.planning-drag-time::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#101828}
